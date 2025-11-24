@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && getUserData().role == 'admin';
+    }
+    
+    function isBoss() {
+      return isAuthenticated() && getUserData().role == 'boss';
+    }
+    
+    function isSupervisor() {
+      return isAuthenticated() && getUserData().role == 'supervisor';
+    }
+    
+    // Employees collection
+    match /employees/{employeeId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+    
+    // Attendance collection
+    match /attendance/{attendanceId} {
+      allow read: if isAuthenticated();
+      allow create: if isSupervisor() || isAdmin();
+      allow update, delete: if isAdmin() || isBoss();
+    }
+    
+    // Invoices collection
+    match /invoices/{invoiceId} {
+      allow read: if isAdmin() || isBoss();
+      allow create, update, delete: if isAdmin();
+    }
+    
+    // Sites collection
+    match /sites/{siteId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+    
+    // Users collection
+    match /users/{userId} {
+      allow read: if isAuthenticated() && 
+                  (request.auth.uid == userId || isAdmin() || isBoss());
+      allow create, update, delete: if isAdmin();
+    }
+    
+    // Monthly reports collection
+    match /monthly_reports/{reportId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}
